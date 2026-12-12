@@ -1,4 +1,4 @@
-"""Offline HTTP operator dashboard for ARKUS Trading Desk (pure stdlib)."""
+"""Offline HTTP operator dashboard with read-only Binance public market data."""
 
 import argparse
 from datetime import datetime, timedelta, timezone
@@ -23,6 +23,7 @@ from .cli import _fmt_dec, _report_to_dict, build_default_replay_steps, build_op
 from .contracts import Candidate, MarketSnapshot, RiskPolicy, ZERO, deterministic_id
 from .coordinator import DeskCoordinator, PaperAccountState
 from .journal import AppendOnlyJournal, ReconciliationError
+from .market_data import BinancePublicFeed, DEFAULT_WATCHLIST, MarketDataError
 from .paper_executor import PaperExecutor
 from .paper_simulator import PaperSimulator
 from .replay import ReplayReport, run_replay
@@ -57,6 +58,8 @@ class DeskDashboardService:
         fee_bps: Decimal = Decimal("100"),
         slippage_bps: Decimal = Decimal("200"),
         policy: RiskPolicy | None = None,
+        market_feed: BinancePublicFeed | None = None,
+        watchlist: Sequence[str] = DEFAULT_WATCHLIST,
     ) -> None:
         self._lock = threading.RLock()
         self._journal_path = journal_path
@@ -67,6 +70,8 @@ class DeskDashboardService:
         self._journal = AppendOnlyJournal(journal_path)
         self._quota = QuotaTracker()
         self._quota.register_provider("news-feed", 100)
+        self._market_feed = market_feed or BinancePublicFeed(quota_tracker=self._quota)
+        self._watchlist = tuple(dict.fromkeys(s.strip().upper() for s in watchlist if s.strip()))
         self._last_replay: dict[str, Any] | None = None
         self._rebuild_runtime(at=datetime.now(timezone.utc))
 
@@ -85,7 +90,6 @@ class DeskDashboardService:
         )
         self._account.rebuild_from_journal(self._journal, at=at)
         self._risk_engine = RiskEngine(self._policy, self._journal)
-        # Preserve persisted halt status if latest halt came after latest reconciliation
         persisted_halted = False
         persisted_reason: str | None = None
         for entry in self._journal.entries():
@@ -159,6 +163,33 @@ class DeskDashboardService:
                         }
                     )
 
+            cached_tickers = self._market_feed.cached_tickers()
+            # Live mark-to-market valuation for currently held symbols
+            live_marks: dict[str, Decimal] = {}
+            for sym, qty in self._account.simulator.holdings.items():
+                if sym in cached_tickers:
+                    live_marks[sym] = cached_tickers[sym].snapshot.last_price
+                elif sym in last_prices:
+                    live_marks[sym] = last_prices[sym]
+            marked_equity = self._account.simulator.equity(live_marks) if live_marks or not self._account.simulator.holdings else self._account.simulator.cash
+
+            market_rows = [
+                {
+                    "symbol": ticker.symbol,
+                    "bid": _fmt_dec(ticker.snapshot.bid),
+                    "ask": _fmt_dec(ticker.snapshot.ask),
+                    "last_price": _fmt_dec(ticker.snapshot.last_price),
+                    "change_24h_pct": _fmt_dec(ticker.price_change_pct),
+                    "high_24h": _fmt_dec(ticker.high_24h),
+                    "low_24h": _fmt_dec(ticker.low_24h),
+                    "volume_24h": _fmt_dec(ticker.volume_24h),
+                    "spread_bps": f"{ticker.spread_bps:.2f}",
+                    "captured_at": ticker.snapshot.captured_at.isoformat(),
+                    "source": ticker.snapshot.source,
+                }
+                for sym, ticker in sorted(cached_tickers.items())
+            ]
+
             audit_tail = [
                 {
                     "sequence": e.sequence,
@@ -179,8 +210,21 @@ class DeskDashboardService:
                     "fee_bps": _fmt_dec(self._fee_bps),
                     "slippage_bps": _fmt_dec(self._slippage_bps),
                     "portfolio_version": self._account.portfolio_version,
+                    "marked_equity": _fmt_dec(marked_equity),
                     "journal_path": str(self._journal_path) if self._journal_path else "in-memory",
                     "integrity_verified": self._journal.verify_integrity(),
+                },
+                "market": {
+                    "provider": self._market_feed.provider_name,
+                    "read_only": True,
+                    "watchlist": list(self._watchlist),
+                    "tickers": market_rows,
+                    "last_fetched_at": (
+                        self._market_feed.last_fetched_at.isoformat()
+                        if self._market_feed.last_fetched_at
+                        else None
+                    ),
+                    "last_error": self._market_feed.last_error,
                 },
                 "replay": self._last_replay,
                 "equity_curve": equity_curve,
@@ -211,6 +255,23 @@ class DeskDashboardService:
             return f"{payload.get('side')} {payload.get('requested_quantity')} {payload.get('symbol')}"
         return event_type
 
+    def refresh_market(
+        self,
+        *,
+        symbols: Sequence[str] | None = None,
+        force: bool = True,
+    ) -> dict[str, Any]:
+        with self._lock:
+            target = tuple(dict.fromkeys(s.strip().upper() for s in symbols if s.strip())) if symbols else self._watchlist
+            if symbols:
+                self._watchlist = tuple(dict.fromkeys((*self._watchlist, *target)))
+            try:
+                self._market_feed.fetch_tickers(self._watchlist, force=force, optional=False)
+            except MarketDataError:
+                # Surface last_error in state without crashing dashboard
+                pass
+            return self.get_state()
+
     def run_synthetic_replay(self) -> dict[str, Any]:
         with self._lock:
             if self._journal_path is not None and self._journal_path.exists():
@@ -218,6 +279,7 @@ class DeskDashboardService:
             self._journal = AppendOnlyJournal(self._journal_path)
             self._quota = QuotaTracker()
             self._quota.register_provider("news-feed", 100)
+            self._market_feed = BinancePublicFeed(quota_tracker=self._quota)
             base_time = datetime(2026, 12, 12, 8, 0, 0, tzinfo=timezone.utc)
             agents = {
                 "analyst": DeterministicAnalyst(fee_bps=self._fee_bps),
@@ -244,40 +306,50 @@ class DeskDashboardService:
         symbol: str,
         side: str,
         quantity: str,
-        bid: str,
-        ask: str,
+        bid: str | None = None,
+        ask: str | None = None,
+        use_live_quote: bool = False,
     ) -> dict[str, Any]:
         with self._lock:
             now = datetime.now(timezone.utc)
+            clean_symbol = symbol.strip().upper()
             try:
                 qty_dec = Decimal(str(quantity))
-                bid_dec = Decimal(str(bid))
-                ask_dec = Decimal(str(ask))
             except (InvalidOperation, ValueError) as exc:
-                raise ValueError(f"invalid numeric input: {exc}") from exc
+                raise ValueError(f"invalid quantity: {exc}") from exc
 
-            mid = (bid_dec + ask_dec) / Decimal("2")
-            snap_id = deterministic_id("snap", symbol, side, qty_dec, now)
-            snapshot = MarketSnapshot(
-                snapshot_id=snap_id,
-                symbol=symbol.strip(),
-                bid=bid_dec,
-                ask=ask_dec,
-                last_price=mid,
-                captured_at=now,
-            )
-            cand_id = deterministic_id("cand", symbol, side, qty_dec, now)
+            if use_live_quote:
+                snapshot = self._market_feed.fetch_snapshot(clean_symbol, force=True)
+                now = snapshot.captured_at
+            else:
+                try:
+                    bid_dec = Decimal(str(bid))
+                    ask_dec = Decimal(str(ask))
+                except (InvalidOperation, ValueError) as exc:
+                    raise ValueError(f"invalid bid/ask input: {exc}") from exc
+                mid = (bid_dec + ask_dec) / Decimal("2")
+                snap_id = deterministic_id("snap", clean_symbol, side, qty_dec, now)
+                snapshot = MarketSnapshot(
+                    snapshot_id=snap_id,
+                    symbol=clean_symbol,
+                    bid=bid_dec,
+                    ask=ask_dec,
+                    last_price=mid,
+                    captured_at=now,
+                )
+
+            cand_id = deterministic_id("cand", clean_symbol, side, qty_dec, now)
             corr_id = deterministic_id("corr", cand_id)
             candidate = Candidate(
                 candidate_id=cand_id,
                 correlation_id=corr_id,
-                strategy_id="manual-paper-ticket",
+                strategy_id="live-quote-paper-ticket" if use_live_quote else "manual-paper-ticket",
                 symbol=snapshot.symbol,
                 side=side,  # type: ignore[arg-type]
                 requested_quantity=qty_dec,
                 trigger_price=snapshot.execution_price(side),  # type: ignore[arg-type]
-                snapshot_id=snap_id,
-                snapshot_captured_at=now,
+                snapshot_id=snapshot.snapshot_id,
+                snapshot_captured_at=snapshot.captured_at,
                 created_at=now,
                 expires_at=now + timedelta(seconds=60),
             )
@@ -290,6 +362,7 @@ class DeskDashboardService:
                 "execution_status": outcome.execution.status if outcome.execution else None,
                 "execution_reason": outcome.execution.reason_code if outcome.execution else None,
                 "latency_ms": round(outcome.latency.total_ms, 3),
+                "source": snapshot.source,
             }
             return state
 
@@ -357,6 +430,16 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         try:
             body = self._read_json_body()
+            if self.path == "/api/market/refresh":
+                symbols = body.get("symbols")
+                if symbols is not None and not isinstance(symbols, list):
+                    raise ValueError("symbols must be a list")
+                state = self._service.refresh_market(
+                    symbols=[str(s) for s in symbols] if symbols else None,
+                    force=bool(body.get("force", True)),
+                )
+                self._send_json(HTTPStatus.OK, state)
+                return
             if self.path == "/api/replay":
                 self._send_json(HTTPStatus.OK, self._service.run_synthetic_replay())
                 return
@@ -365,8 +448,9 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                     symbol=str(body.get("symbol", "")),
                     side=str(body.get("side", "")),
                     quantity=str(body.get("quantity", "")),
-                    bid=str(body.get("bid", "")),
-                    ask=str(body.get("ask", "")),
+                    bid=body.get("bid"),
+                    ask=body.get("ask"),
+                    use_live_quote=bool(body.get("use_live_quote", False)),
                 )
                 self._send_json(HTTPStatus.OK, state)
                 return
@@ -378,7 +462,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 self._send_json(HTTPStatus.OK, self._service.reconcile())
                 return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"})
-        except (ValueError, KeyError, json.JSONDecodeError) as exc:
+        except (ValueError, KeyError, json.JSONDecodeError, MarketDataError) as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
         except ReconciliationError as exc:
             self._send_json(HTTPStatus.CONFLICT, {"error": str(exc)})

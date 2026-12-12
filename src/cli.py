@@ -17,6 +17,7 @@ from .agents import (
 )
 from .contracts import Candidate, MarketSnapshot, RiskPolicy, ZERO
 from .journal import AppendOnlyJournal
+from .market_data import BinancePublicFeed, DEFAULT_WATCHLIST
 from .replay import CandidateStep, MarkStep, ReplayReport, run_replay
 from .risk import RiskEngine
 
@@ -254,6 +255,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_rec.add_argument("--slippage-bps", default="200")
     p_rec.add_argument("--json", action="store_true")
 
+    p_mkt = sub.add_parser("market", help="Fetch read-only public Binance spot quotes")
+    p_mkt.add_argument("--symbols", nargs="+", default=list(DEFAULT_WATCHLIST))
+    p_mkt.add_argument("--json", action="store_true")
+
     args = parser.parse_args(list(argv) if argv is not None else None)
 
     if args.command == "replay":
@@ -368,6 +373,32 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"Reconciled {rec_report.verified_entries} journal entries, "
                 f"{rec_report.replayed_fills} fills, cash={out['cash']}"
             )
+        return 0
+
+    if args.command == "market":
+        feed = BinancePublicFeed()
+        tickers = feed.fetch_tickers(args.symbols, force=True)
+        rows = [
+            {
+                "symbol": t.symbol,
+                "bid": _fmt_dec(t.snapshot.bid),
+                "ask": _fmt_dec(t.snapshot.ask),
+                "last": _fmt_dec(t.snapshot.last_price),
+                "change_24h_pct": _fmt_dec(t.price_change_pct),
+                "spread_bps": f"{t.spread_bps:.2f}",
+                "source": t.snapshot.source,
+                "captured_at": t.snapshot.captured_at.isoformat(),
+            }
+            for t in tickers.values()
+        ]
+        if args.json:
+            print(json.dumps(rows, indent=2, sort_keys=True))
+        else:
+            for row in rows:
+                print(
+                    f"{row['symbol']}: bid={row['bid']} ask={row['ask']} "
+                    f"last={row['last']} 24h={row['change_24h_pct']}% spread={row['spread_bps']}bps"
+                )
         return 0
 
     return 1

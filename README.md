@@ -29,7 +29,11 @@ external dependencies and zero live broker credentials or routing.
    `ThresholdHunter`, `DeterministicAnalyst`, `DeterministicNewsAgent`,
    `DeterministicChallenger`, and `QuotaTracker` (80% warning, 90% optional cutoff,
    100% hard limit).
-7. **Replay Runner & Operator CLI / Web Dashboard** ([`src/replay.py`](src/replay.py), [`src/cli.py`](src/cli.py), [`src/dashboard.py`](src/dashboard.py))  
+7. **Read-Only Market Data Feed** ([`src/market_data.py`](src/market_data.py))  
+   `BinancePublicFeed` fetches read-only spot quotes from
+   `data-api.binance.vision` (no API keys, no live trading routes) with TTL caching
+   and `QuotaTracker` enforcement.
+8. **Replay Runner & Operator CLI / Web Dashboard** ([`src/replay.py`](src/replay.py), [`src/cli.py`](src/cli.py), [`src/dashboard.py`](src/dashboard.py))  
    `run_replay` evaluates synthetic scenarios and computes fill rate, gross/net PnL,
    stressed fee/slippage PnL, max drawdown, reconciliation diff, and p95 latencies.
    `src/dashboard.py` serves a zero-dependency local web UI (`PAPER_ONLY` badge,
@@ -58,6 +62,7 @@ Inspect, halt, or reconcile a persisted JSONL journal:
 python -m src.cli status --journal .\desk.jsonl
 python -m src.cli halt --journal .\desk.jsonl --reason "operator drill"
 python -m src.cli reconcile --journal .\desk.jsonl
+python -m src.cli market --symbols BTCUSDT ETHUSDT SOLUSDT
 ```
 
 ## Verification

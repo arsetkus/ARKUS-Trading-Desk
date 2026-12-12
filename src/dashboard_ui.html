@@ -42,7 +42,7 @@
     }
 
     .container {
-      max-width: 1320px;
+      max-width: 1360px;
       margin: 0 auto;
       padding: 20px;
     }
@@ -64,7 +64,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
     .brand h1 {
@@ -80,7 +80,7 @@
       gap: 6px;
       padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       font-weight: 700;
       letter-spacing: 0.04em;
       border: 1px solid transparent;
@@ -113,6 +113,12 @@
       font-weight: 600;
       cursor: pointer;
       transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+    }
+
+    button.btn-sm {
+      min-height: 34px;
+      padding: 0 10px;
+      font-size: 0.78rem;
     }
 
     button:hover:not(:disabled) { border-color: #3b526e; background: #1c2a3a; }
@@ -162,7 +168,7 @@
 
     .kpi-label {
       color: var(--muted);
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.05em;
@@ -171,7 +177,7 @@
     .kpi-value {
       margin-top: 6px;
       font-family: var(--font-mono);
-      font-size: 1.45rem;
+      font-size: 1.4rem;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
     }
@@ -196,7 +202,7 @@
       gap: 16px;
     }
 
-    @media (max-width: 960px) {
+    @media (max-width: 980px) {
       .main-grid, .bottom-grid { grid-template-columns: 1fr; }
     }
 
@@ -205,14 +211,52 @@
       font-size: 0.98rem;
       font-weight: 700;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
     }
 
+    .market-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .market-add {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .market-add input {
+      min-height: 36px;
+      width: 130px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      text-transform: uppercase;
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
     .chart-box {
       width: 100%;
-      height: 190px;
+      height: 180px;
       background: var(--surface-alt);
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -221,7 +265,7 @@
 
     form.ticket {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
       gap: 10px;
       margin-top: 14px;
       align-items: end;
@@ -258,7 +302,7 @@
       padding: 8px 10px;
       border-bottom: 1px solid var(--border);
       font-variant-numeric: tabular-nums;
-      vertical-align: top;
+      vertical-align: middle;
     }
 
     th {
@@ -268,10 +312,7 @@
       letter-spacing: 0.04em;
     }
 
-    .table-wrap {
-      overflow-x: auto;
-    }
-
+    .table-wrap { overflow-x: auto; }
     .mono { font-family: var(--font-mono); }
     .text-ok { color: var(--emerald); }
     .text-bad { color: var(--crimson); }
@@ -288,10 +329,7 @@
       border: 1px solid var(--border);
     }
 
-    .quota-fill {
-      height: 100%;
-      background: var(--sky);
-    }
+    .quota-fill { height: 100%; background: var(--sky); }
 
     .stack {
       display: flex;
@@ -320,20 +358,21 @@
         </svg>
         <h1>ARKUS Trading Desk</h1>
         <span id="mode-pill" class="pill pill-paper">PAPER_ONLY</span>
+        <span class="pill pill-ok">BINANCE PUBLIC READ-ONLY</span>
         <span id="halt-pill" class="pill pill-ok">ACTIVE</span>
       </div>
 
       <div class="actions">
-        <button id="btn-replay" type="button" class="btn-primary">Run Replay (A-G)</button>
+        <button id="btn-market" type="button" class="btn-primary">Refresh Market</button>
+        <button id="btn-replay" type="button">Run Replay (A-G)</button>
         <button id="btn-halt" type="button" class="btn-danger">Halt Desk</button>
         <button id="btn-reconcile" type="button" class="btn-success">Reconcile &amp; Resume</button>
-        <button id="btn-refresh" type="button">Refresh</button>
       </div>
     </header>
 
     <div id="status-banner" class="banner" role="status" aria-live="polite">
       <span id="banner-text"></span>
-      <button id="banner-close" type="button" style="min-height: 32px; padding: 0 10px;">Dismiss</button>
+      <button id="banner-close" type="button" class="btn-sm">Dismiss</button>
     </div>
 
     <section class="kpi-grid" aria-label="Account Summary">
@@ -343,9 +382,9 @@
         <div id="kpi-config" class="kpi-sub">Fee: - | Slippage: -</div>
       </div>
       <div class="card">
-        <div class="kpi-label">Open Holdings</div>
-        <div id="kpi-holdings" class="kpi-value">Flat</div>
-        <div id="kpi-version" class="kpi-sub">Portfolio v0 | Reservations: 0</div>
+        <div class="kpi-label">Marked Equity</div>
+        <div id="kpi-equity" class="kpi-value">0</div>
+        <div id="kpi-holdings" class="kpi-sub">Holdings: Flat | v0</div>
       </div>
       <div class="card">
         <div class="kpi-label">Replay Net PnL</div>
@@ -359,21 +398,59 @@
       </div>
     </section>
 
+    <section class="card" style="margin-bottom: 16px;">
+      <h2>
+        <span>Live Market Data — Binance Public Spot Feed (Read-Only)</span>
+        <span id="market-meta" class="text-muted mono" style="font-size: 0.78rem;">Waiting for first quote fetch...</span>
+      </h2>
+
+      <div class="market-toolbar">
+        <form id="symbol-form" class="market-add">
+          <label for="in-add-symbol" class="text-muted" style="font-size: 0.82rem; font-weight: 600;">Add Pair</label>
+          <input id="in-add-symbol" placeholder="e.g. XRPUSDT" aria-label="Add Binance symbol">
+          <button type="submit" class="btn-sm">Fetch Pair</button>
+        </form>
+        <label class="toggle-label">
+          <input id="chk-auto-market" type="checkbox" checked>
+          Auto-refresh every 10s
+        </label>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Bid</th>
+              <th>Ask</th>
+              <th>Last</th>
+              <th>24h Change</th>
+              <th>24h High / Low</th>
+              <th>Spread (bps)</th>
+              <th>Ticket</th>
+            </tr>
+          </thead>
+          <tbody id="market-body">
+            <tr><td colspan="8" class="text-muted">Loading Binance public quotes...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section class="main-grid">
       <div class="card">
         <h2>
           <span>Equity Progression &amp; Paper Order Ticket</span>
-          <span class="text-muted mono" style="font-size: 0.78rem;">Offline Pipeline: Agents &rarr; Risk &rarr; Paper</span>
+          <span class="text-muted mono" style="font-size: 0.78rem;">Agents &rarr; Risk &rarr; PaperSimulator</span>
         </h2>
 
         <div id="chart-box" class="chart-box" aria-label="Equity curve chart"></div>
-
         <div id="replay-metrics" class="replay-metrics" style="display: none;"></div>
 
         <form id="trade-form" class="ticket">
           <div class="field">
             <label for="in-symbol">Symbol</label>
-            <input id="in-symbol" name="symbol" value="MOCK" required>
+            <input id="in-symbol" name="symbol" value="BTCUSDT" required>
           </div>
           <div class="field">
             <label for="in-side">Side</label>
@@ -384,15 +461,21 @@
           </div>
           <div class="field">
             <label for="in-qty">Quantity</label>
-            <input id="in-qty" name="quantity" value="1" required>
+            <input id="in-qty" name="quantity" value="0.01" required>
           </div>
           <div class="field">
             <label for="in-bid">Bid</label>
-            <input id="in-bid" name="bid" value="100" required>
+            <input id="in-bid" name="bid" value="47500" required>
           </div>
           <div class="field">
             <label for="in-ask">Ask</label>
-            <input id="in-ask" name="ask" value="100" required>
+            <input id="in-ask" name="ask" value="47500" required>
+          </div>
+          <div class="field">
+            <label class="toggle-label" style="min-height: 44px;">
+              <input id="chk-live-quote" type="checkbox" checked>
+              Fetch fresh Binance quote
+            </label>
           </div>
           <div>
             <button id="btn-submit-trade" type="submit" class="btn-primary" style="width: 100%;">Submit Paper Order</button>
@@ -474,6 +557,23 @@
         .replace(/"/g, "&quot;");
     }
 
+    function suggestedQty(symbol, askPrice) {
+      const p = Number(askPrice);
+      if (!Number.isFinite(p) || p <= 0) return "1";
+      if (p >= 10000) return "0.01";
+      if (p >= 1000) return "0.1";
+      if (p >= 50) return "1";
+      return "10";
+    }
+
+    function selectTicker(symbol, bid, ask) {
+      $("in-symbol").value = symbol;
+      $("in-bid").value = bid;
+      $("in-ask").value = ask;
+      $("in-qty").value = suggestedQty(symbol, ask);
+      showBanner(`Loaded ${symbol} live quote (${bid} / ${ask}) into Paper Order Ticket.`, "info");
+    }
+
     function renderEquityChart(points) {
       const box = $("chart-box");
       if (!points || points.length === 0) {
@@ -481,7 +581,7 @@
         return;
       }
       const w = 640;
-      const h = 166;
+      const h = 158;
       const pad = 22;
       const equities = points.map((p) => p.equity);
       const minVal = Math.min(...equities);
@@ -513,6 +613,57 @@
       `;
     }
 
+    function renderMarket(market) {
+      const meta = $("market-meta");
+      const body = $("market-body");
+      if (!market) return;
+
+      if (market.last_error) {
+        meta.textContent = `Feed error: ${market.last_error}`;
+        meta.className = "text-bad mono";
+      } else if (market.last_fetched_at) {
+        meta.textContent = `Provider: ${market.provider} | Updated: ${market.last_fetched_at}`;
+        meta.className = "text-muted mono";
+      } else {
+        meta.textContent = `Provider: ${market.provider} | No quotes fetched yet`;
+        meta.className = "text-muted mono";
+      }
+
+      const rows = market.tickers || [];
+      if (rows.length === 0) {
+        body.innerHTML = '<tr><td colspan="8" class="text-muted">No cached quotes yet. Click Refresh Market.</td></tr>';
+        return;
+      }
+
+      body.innerHTML = rows.map((t) => {
+        const chg = Number(t.change_24h_pct);
+        const chgClass = chg >= 0 ? "text-ok" : "text-bad";
+        const sign = chg > 0 ? "+" : "";
+        return `
+          <tr>
+            <td class="mono"><strong>${escapeHtml(t.symbol)}</strong></td>
+            <td class="mono">${escapeHtml(t.bid)}</td>
+            <td class="mono">${escapeHtml(t.ask)}</td>
+            <td class="mono">${escapeHtml(t.last_price)}</td>
+            <td class="mono ${chgClass}">${sign}${escapeHtml(t.change_24h_pct)}%</td>
+            <td class="mono text-muted">${escapeHtml(t.high_24h)} / ${escapeHtml(t.low_24h)}</td>
+            <td class="mono">${escapeHtml(t.spread_bps)}</td>
+            <td>
+              <button type="button" class="btn-sm use-quote-btn" data-symbol="${escapeHtml(t.symbol)}" data-bid="${escapeHtml(t.bid)}" data-ask="${escapeHtml(t.ask)}">
+                Use Quote
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      body.querySelectorAll(".use-quote-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectTicker(btn.dataset.symbol, btn.dataset.bid, btn.dataset.ask);
+        });
+      });
+    }
+
     function renderState(data) {
       const op = data.operator;
       const cfg = data.config;
@@ -530,11 +681,12 @@
       $("kpi-cash").textContent = op.cash;
       $("kpi-config").textContent = `Fee: ${cfg.fee_bps} bps | Slippage: ${cfg.slippage_bps} bps`;
 
+      $("kpi-equity").textContent = cfg.marked_equity;
       const holdingEntries = Object.entries(op.holdings || {});
-      $("kpi-holdings").textContent = holdingEntries.length
+      const holdingText = holdingEntries.length
         ? holdingEntries.map(([s, q]) => `${s}: ${q}`).join(", ")
         : "Flat";
-      $("kpi-version").textContent = `Portfolio v${cfg.portfolio_version} | Reservations: ${op.active_reservations}`;
+      $("kpi-holdings").textContent = `${holdingText} | v${cfg.portfolio_version} | Res: ${op.active_reservations}`;
 
       if (data.replay) {
         const r = data.replay;
@@ -560,6 +712,7 @@
       $("kpi-journal").textContent = `${op.journal_entries} entries`;
       $("kpi-journal-sub").textContent = `${cfg.integrity_verified ? "Verified SHA-256 chain" : "Integrity error"} (${cfg.journal_path})`;
 
+      renderMarket(data.market);
       renderEquityChart(data.equity_curve);
 
       const quotasBox = $("quotas-box");
@@ -649,19 +802,42 @@
       }
     }
 
-    $("btn-refresh").addEventListener("click", () => apiCall("/api/state", "GET", null, $("btn-refresh")));
+    $("btn-market").addEventListener("click", async () => {
+      const data = await apiCall("/api/market/refresh", "POST", { force: true }, $("btn-market"));
+      if (data && data.market && !data.market.last_error) {
+        showBanner("Live Binance public quotes refreshed.", "ok");
+      }
+    });
+
+    $("symbol-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const raw = $("in-add-symbol").value.trim().toUpperCase();
+      if (!raw) return;
+      const data = await apiCall("/api/market/refresh", "POST", { symbols: [raw], force: true });
+      if (data && data.market && !data.market.last_error) {
+        $("in-add-symbol").value = "";
+        const match = (data.market.tickers || []).find((t) => t.symbol === raw);
+        if (match) {
+          selectTicker(match.symbol, match.bid, match.ask);
+        }
+      }
+    });
+
     $("btn-replay").addEventListener("click", async () => {
       const data = await apiCall("/api/replay", "POST", {}, $("btn-replay"));
       if (data) showBanner("Synthetic A-G replay finished and verified against journal.", "ok");
     });
+
     $("btn-halt").addEventListener("click", async () => {
       const data = await apiCall("/api/halt", "POST", { reason: "operator dashboard halt" }, $("btn-halt"));
       if (data) showBanner("Desk halted. New paper orders are blocked until reconciliation.", "error");
     });
+
     $("btn-reconcile").addEventListener("click", async () => {
       const data = await apiCall("/api/reconcile", "POST", {}, $("btn-reconcile"));
       if (data) showBanner("Journal integrity verified and desk resumed.", "ok");
     });
+
     $("trade-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const payload = {
@@ -670,12 +846,13 @@
         quantity: $("in-qty").value,
         bid: $("in-bid").value,
         ask: $("in-ask").value,
+        use_live_quote: $("chk-live-quote").checked,
       };
       const data = await apiCall("/api/trade", "POST", payload, $("btn-submit-trade"));
       if (data && data.last_outcome) {
         const o = data.last_outcome;
         if (o.execution_status === "filled") {
-          showBanner(`Order filled (${o.latency_ms} ms).`, "ok");
+          showBanner(`Paper order filled (${o.source}, ${o.latency_ms} ms).`, "ok");
         } else {
           const codes = (o.reason_codes || []).concat(o.execution_reason ? [o.execution_reason] : []);
           showBanner(`Order rejected: ${codes.join(", ")}`, "error");
@@ -683,7 +860,23 @@
       }
     });
 
-    apiCall("/api/state");
+    setInterval(() => {
+      if ($("chk-auto-market").checked) {
+        apiCall("/api/market/refresh", "POST", { force: false });
+      }
+    }, 10000);
+
+    (async () => {
+      await apiCall("/api/state");
+      const firstMarket = await apiCall("/api/market/refresh", "POST", { force: true });
+      if (firstMarket && firstMarket.market && firstMarket.market.tickers && firstMarket.market.tickers.length > 0) {
+        const top = firstMarket.market.tickers[0];
+        $("in-symbol").value = top.symbol;
+        $("in-bid").value = top.bid;
+        $("in-ask").value = top.ask;
+        $("in-qty").value = suggestedQty(top.symbol, top.ask);
+      }
+    })();
   </script>
 </body>
 </html>

@@ -29,11 +29,21 @@ external dependencies and zero live broker credentials or routing.
    `ThresholdHunter`, `DeterministicAnalyst`, `DeterministicNewsAgent`,
    `DeterministicChallenger`, and `QuotaTracker` (80% warning, 90% optional cutoff,
    100% hard limit).
-7. **Replay Runner & Operator CLI** ([`src/replay.py`](src/replay.py), [`src/cli.py`](src/cli.py))  
+7. **Replay Runner & Operator CLI / Web Dashboard** ([`src/replay.py`](src/replay.py), [`src/cli.py`](src/cli.py), [`src/dashboard.py`](src/dashboard.py))  
    `run_replay` evaluates synthetic scenarios and computes fill rate, gross/net PnL,
    stressed fee/slippage PnL, max drawdown, reconciliation diff, and p95 latencies.
+   `src/dashboard.py` serves a zero-dependency local web UI (`PAPER_ONLY` badge,
+   equity curve, simulated order ticket, fills, rejections, quotas, and halt/reconcile).
 
 ## Usage
+
+Open the local web dashboard in your browser:
+
+```powershell
+python -m src.dashboard
+# Or with persisted JSONL journal and custom port:
+python -m src.dashboard --journal .\desk.jsonl --port 8765
+```
 
 Run the synthetic A–G replay scenario from the CLI:
 

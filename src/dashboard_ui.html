@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ARKUS Trading Desk — Paper Operator Console</title>
+  <style>
+    :root {
+      --bg: #0b1117;
+      --surface: #111923;
+      --surface-alt: #16212e;
+      --border: #233245;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --emerald-bg: rgba(16, 185, 129, 0.14);
+      --sky: #38bdf8;
+      --sky-bg: rgba(56, 189, 248, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --crimson: #ef4444;
+      --crimson-bg: rgba(239, 68, 68, 0.14);
+      --radius: 10px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--sky);
+      outline-offset: 2px;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      border: 1px solid transparent;
+    }
+
+    .pill-paper { background: var(--sky-bg); color: var(--sky); border-color: rgba(56, 189, 248, 0.35); }
+    .pill-ok { background: var(--emerald-bg); color: var(--emerald); border-color: rgba(16, 185, 129, 0.35); }
+    .pill-halt { background: var(--crimson-bg); color: var(--crimson); border-color: rgba(239, 68, 68, 0.45); }
+    .pill-warn { background: var(--amber-bg); color: var(--amber); border-color: rgba(245, 158, 11, 0.35); }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+    }
+
+    button:hover:not(:disabled) { border-color: #3b526e; background: #1c2a3a; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.btn-primary { background: #0284c7; border-color: #0ea5e9; color: #ffffff; }
+    button.btn-primary:hover:not(:disabled) { background: #0369a1; }
+    button.btn-danger { background: #991b1b; border-color: #dc2626; color: #ffffff; }
+    button.btn-danger:hover:not(:disabled) { background: #7f1d1d; }
+    button.btn-success { background: #065f46; border-color: #10b981; color: #ffffff; }
+    button.btn-success:hover:not(:disabled) { background: #064e3b; }
+
+    @media (prefers-reduced-motion: reduce) {
+      button { transition: none; }
+    }
+
+    .banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.9rem;
+    }
+
+    .banner.show { display: flex; }
+    .banner.info { border-color: rgba(56, 189, 248, 0.45); background: var(--sky-bg); }
+    .banner.error { border-color: rgba(239, 68, 68, 0.45); background: var(--crimson-bg); }
+    .banner.ok { border-color: rgba(16, 185, 129, 0.45); background: var(--emerald-bg); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .kpi-label {
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .kpi-value {
+      margin-top: 6px;
+      font-family: var(--font-mono);
+      font-size: 1.45rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-sub {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 960px) {
+      .main-grid, .bottom-grid { grid-template-columns: 1fr; }
+    }
+
+    .card h2 {
+      margin: 0 0 12px 0;
+      font-size: 0.98rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .chart-box {
+      width: 100%;
+      height: 190px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+
+    form.ticket {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+      align-items: end;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 4px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    .mono { font-family: var(--font-mono); }
+    .text-ok { color: var(--emerald); }
+    .text-bad { color: var(--crimson); }
+    .text-warn { color: var(--amber); }
+    .text-muted { color: var(--muted); }
+
+    .quota-bar {
+      width: 100%;
+      height: 8px;
+      background: var(--surface-alt);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .quota-fill {
+      height: 100%;
+      background: var(--sky);
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .replay-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4 17L10 11L14 14L20 7" stroke="#10b981" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <rect x="2.5" y="3.5" width="19" height="17" rx="3" stroke="#38bdf8" stroke-width="1.6"/>
+        </svg>
+        <h1>ARKUS Trading Desk</h1>
+        <span id="mode-pill" class="pill pill-paper">PAPER_ONLY</span>
+        <span id="halt-pill" class="pill pill-ok">ACTIVE</span>
+      </div>
+
+      <div class="actions">
+        <button id="btn-replay" type="button" class="btn-primary">Run Replay (A-G)</button>
+        <button id="btn-halt" type="button" class="btn-danger">Halt Desk</button>
+        <button id="btn-reconcile" type="button" class="btn-success">Reconcile &amp; Resume</button>
+        <button id="btn-refresh" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <div id="status-banner" class="banner" role="status" aria-live="polite">
+      <span id="banner-text"></span>
+      <button id="banner-close" type="button" style="min-height: 32px; padding: 0 10px;">Dismiss</button>
+    </div>
+
+    <section class="kpi-grid" aria-label="Account Summary">
+      <div class="card">
+        <div class="kpi-label">Cash Balance</div>
+        <div id="kpi-cash" class="kpi-value">0</div>
+        <div id="kpi-config" class="kpi-sub">Fee: - | Slippage: -</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Open Holdings</div>
+        <div id="kpi-holdings" class="kpi-value">Flat</div>
+        <div id="kpi-version" class="kpi-sub">Portfolio v0 | Reservations: 0</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Replay Net PnL</div>
+        <div id="kpi-pnl" class="kpi-value">-</div>
+        <div id="kpi-pnl-sub" class="kpi-sub">Run Replay (A-G) to benchmark</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Journal Integrity</div>
+        <div id="kpi-journal" class="kpi-value">0 entries</div>
+        <div id="kpi-journal-sub" class="kpi-sub">SHA-256 chain verified</div>
+      </div>
+    </section>
+
+    <section class="main-grid">
+      <div class="card">
+        <h2>
+          <span>Equity Progression &amp; Paper Order Ticket</span>
+          <span class="text-muted mono" style="font-size: 0.78rem;">Offline Pipeline: Agents &rarr; Risk &rarr; Paper</span>
+        </h2>
+
+        <div id="chart-box" class="chart-box" aria-label="Equity curve chart"></div>
+
+        <div id="replay-metrics" class="replay-metrics" style="display: none;"></div>
+
+        <form id="trade-form" class="ticket">
+          <div class="field">
+            <label for="in-symbol">Symbol</label>
+            <input id="in-symbol" name="symbol" value="MOCK" required>
+          </div>
+          <div class="field">
+            <label for="in-side">Side</label>
+            <select id="in-side" name="side">
+              <option value="buy">buy</option>
+              <option value="sell">sell</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="in-qty">Quantity</label>
+            <input id="in-qty" name="quantity" value="1" required>
+          </div>
+          <div class="field">
+            <label for="in-bid">Bid</label>
+            <input id="in-bid" name="bid" value="100" required>
+          </div>
+          <div class="field">
+            <label for="in-ask">Ask</label>
+            <input id="in-ask" name="ask" value="100" required>
+          </div>
+          <div>
+            <button id="btn-submit-trade" type="submit" class="btn-primary" style="width: 100%;">Submit Paper Order</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <h2>Provider Quotas</h2>
+          <div id="quotas-box" class="text-muted">No provider calls recorded yet.</div>
+        </div>
+
+        <div class="card">
+          <h2>Recent Rejections</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Stage</th><th>Symbol</th><th>Reason Codes</th></tr>
+              </thead>
+              <tbody id="rejections-body">
+                <tr><td colspan="3" class="text-muted">No rejections recorded.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bottom-grid">
+      <div class="card">
+        <h2>Paper Fills Ledger</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Side</th><th>Symbol</th><th>Qty</th><th>Fill Price</th><th>Fee</th><th>Cash After</th></tr>
+            </thead>
+            <tbody id="fills-body">
+              <tr><td colspan="7" class="text-muted">No paper fills recorded.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Append-Only Audit Journal (Latest 20)</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Seq</th><th>Event</th><th>Hash</th><th>Summary</th></tr>
+            </thead>
+            <tbody id="audit-body">
+              <tr><td colspan="4" class="text-muted">Journal is empty.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    function showBanner(text, kind = "info") {
+      const banner = $("status-banner");
+      banner.className = `banner show ${kind}`;
+      $("banner-text").textContent = text;
+    }
+
+    $("banner-close").addEventListener("click", () => {
+      $("status-banner").className = "banner";
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderEquityChart(points) {
+      const box = $("chart-box");
+      if (!points || points.length === 0) {
+        box.innerHTML = '<div class="text-muted" style="padding: 16px;">No data points.</div>';
+        return;
+      }
+      const w = 640;
+      const h = 166;
+      const pad = 22;
+      const equities = points.map((p) => p.equity);
+      const minVal = Math.min(...equities);
+      const maxVal = Math.max(...equities);
+      const span = maxVal - minVal || 1;
+
+      const coords = points.map((p, idx) => {
+        const x = points.length === 1
+          ? w / 2
+          : pad + (idx / (points.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((p.equity - minVal) / span) * (h - pad * 2);
+        return { x, y, ...p };
+      });
+
+      const polyline = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+      const dots = coords.map((c) => (
+        `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="#10b981">` +
+        `<title>${escapeHtml(c.label)}: Equity ${c.equity.toFixed(3)} | Cash ${c.cash.toFixed(3)}</title></circle>`
+      )).join("");
+
+      box.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" width="100%" height="100%" role="img" aria-label="Equity curve">
+          <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#233245" stroke-width="1"/>
+          <text x="${pad}" y="14" fill="#94a3b8" font-size="11" font-family="monospace">Max: ${maxVal.toFixed(3)}</text>
+          <text x="${w - pad - 110}" y="14" fill="#94a3b8" font-size="11" font-family="monospace">Min: ${minVal.toFixed(3)}</text>
+          <polyline fill="none" stroke="#38bdf8" stroke-width="2.4" points="${polyline}"/>
+          ${dots}
+        </svg>
+      `;
+    }
+
+    function renderState(data) {
+      const op = data.operator;
+      const cfg = data.config;
+
+      $("mode-pill").textContent = op.mode;
+      const haltPill = $("halt-pill");
+      if (op.halted) {
+        haltPill.textContent = op.halt_reason ? `HALTED: ${op.halt_reason}` : "HALTED";
+        haltPill.className = "pill pill-halt";
+      } else {
+        haltPill.textContent = "ACTIVE";
+        haltPill.className = "pill pill-ok";
+      }
+
+      $("kpi-cash").textContent = op.cash;
+      $("kpi-config").textContent = `Fee: ${cfg.fee_bps} bps | Slippage: ${cfg.slippage_bps} bps`;
+
+      const holdingEntries = Object.entries(op.holdings || {});
+      $("kpi-holdings").textContent = holdingEntries.length
+        ? holdingEntries.map(([s, q]) => `${s}: ${q}`).join(", ")
+        : "Flat";
+      $("kpi-version").textContent = `Portfolio v${cfg.portfolio_version} | Reservations: ${op.active_reservations}`;
+
+      if (data.replay) {
+        const r = data.replay;
+        const netNum = Number(r.net_pnl);
+        $("kpi-pnl").textContent = r.net_pnl;
+        $("kpi-pnl").className = `kpi-value ${netNum >= 0 ? "text-ok" : "text-bad"}`;
+        $("kpi-pnl-sub").textContent = `Gross: ${r.gross_pnl} | Fees: ${r.total_fees} | Stressed: ${r.stressed_net_pnl}`;
+        const metrics = $("replay-metrics");
+        metrics.style.display = "grid";
+        metrics.innerHTML = `
+          <div><span class="text-muted">Fills:</span> <strong class="mono">${r.filled_count}/${r.total_candidates}</strong></div>
+          <div><span class="text-muted">Max Drawdown:</span> <strong class="mono">${r.max_drawdown}</strong></div>
+          <div><span class="text-muted">Reconcile Diff:</span> <strong class="mono">${r.reconciliation_diff}</strong></div>
+          <div><span class="text-muted">Risk p95:</span> <strong class="mono">${r.admission_to_risk_p95_ms} ms</strong></div>
+        `;
+      } else {
+        $("kpi-pnl").textContent = "-";
+        $("kpi-pnl").className = "kpi-value";
+        $("kpi-pnl-sub").textContent = "Run Replay (A-G) to benchmark";
+        $("replay-metrics").style.display = "none";
+      }
+
+      $("kpi-journal").textContent = `${op.journal_entries} entries`;
+      $("kpi-journal-sub").textContent = `${cfg.integrity_verified ? "Verified SHA-256 chain" : "Integrity error"} (${cfg.journal_path})`;
+
+      renderEquityChart(data.equity_curve);
+
+      const quotasBox = $("quotas-box");
+      if (!op.quotas || op.quotas.length === 0) {
+        quotasBox.innerHTML = '<span class="text-muted">No provider calls recorded yet.</span>';
+      } else {
+        quotasBox.innerHTML = op.quotas.map((q) => {
+          const pct = q.limit > 0 ? Math.min(100, Math.round((q.used / q.limit) * 100)) : 100;
+          const color = q.exhausted ? "#ef4444" : q.warning ? "#f59e0b" : "#10b981";
+          return `
+            <div style="margin-bottom: 10px;">
+              <div style="display:flex; justify-content:space-between; font-size:0.85rem;">
+                <span class="mono">${escapeHtml(q.provider)}</span>
+                <span class="mono">${q.used}/${q.limit} (${pct}%)</span>
+              </div>
+              <div class="quota-bar"><div class="quota-fill" style="width:${pct}%; background:${color};"></div></div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const rejBody = $("rejections-body");
+      if (!op.recent_rejections || op.recent_rejections.length === 0) {
+        rejBody.innerHTML = '<tr><td colspan="3" class="text-muted">No rejections recorded.</td></tr>';
+      } else {
+        rejBody.innerHTML = op.recent_rejections.slice().reverse().map((r) => `
+          <tr>
+            <td class="mono">${escapeHtml(r.stage)}</td>
+            <td class="mono">${escapeHtml(r.symbol || "-")}</td>
+            <td class="mono text-bad">${escapeHtml((r.reason_codes || []).join(", "))}</td>
+          </tr>
+        `).join("");
+      }
+
+      const fillsBody = $("fills-body");
+      if (!op.recent_fills || op.recent_fills.length === 0) {
+        fillsBody.innerHTML = '<tr><td colspan="7" class="text-muted">No paper fills recorded.</td></tr>';
+      } else {
+        fillsBody.innerHTML = op.recent_fills.slice().reverse().map((f) => `
+          <tr>
+            <td class="mono">${f.sequence}</td>
+            <td class="mono ${f.side === "buy" ? "text-ok" : "text-warn"}">${escapeHtml(f.side)}</td>
+            <td class="mono">${escapeHtml(f.symbol)}</td>
+            <td class="mono">${escapeHtml(f.quantity)}</td>
+            <td class="mono">${escapeHtml(f.fill_price)}</td>
+            <td class="mono">${escapeHtml(f.fee)}</td>
+            <td class="mono">${escapeHtml(f.cash_after)}</td>
+          </tr>
+        `).join("");
+      }
+
+      const auditBody = $("audit-body");
+      if (!data.audit_log || data.audit_log.length === 0) {
+        auditBody.innerHTML = '<tr><td colspan="4" class="text-muted">Journal is empty.</td></tr>';
+      } else {
+        auditBody.innerHTML = data.audit_log.map((a) => `
+          <tr>
+            <td class="mono">${a.sequence}</td>
+            <td class="mono">${escapeHtml(a.event_type)}</td>
+            <td class="mono text-muted">${escapeHtml(a.hash_prefix)}</td>
+            <td>${escapeHtml(a.summary)}</td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    async function apiCall(path, method = "GET", body = null, button = null) {
+      if (button) button.disabled = true;
+      try {
+        const res = await fetch(path, {
+          method,
+          headers: body ? { "Content-Type": "application/json" } : {},
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.error || `Request failed (${res.status})`, "error");
+          return null;
+        }
+        renderState(data);
+        return data;
+      } catch (err) {
+        showBanner(`Connection error: ${err.message}`, "error");
+        return null;
+      } finally {
+        if (button) button.disabled = false;
+      }
+    }
+
+    $("btn-refresh").addEventListener("click", () => apiCall("/api/state", "GET", null, $("btn-refresh")));
+    $("btn-replay").addEventListener("click", async () => {
+      const data = await apiCall("/api/replay", "POST", {}, $("btn-replay"));
+      if (data) showBanner("Synthetic A-G replay finished and verified against journal.", "ok");
+    });
+    $("btn-halt").addEventListener("click", async () => {
+      const data = await apiCall("/api/halt", "POST", { reason: "operator dashboard halt" }, $("btn-halt"));
+      if (data) showBanner("Desk halted. New paper orders are blocked until reconciliation.", "error");
+    });
+    $("btn-reconcile").addEventListener("click", async () => {
+      const data = await apiCall("/api/reconcile", "POST", {}, $("btn-reconcile"));
+      if (data) showBanner("Journal integrity verified and desk resumed.", "ok");
+    });
+    $("trade-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = {
+        symbol: $("in-symbol").value,
+        side: $("in-side").value,
+        quantity: $("in-qty").value,
+        bid: $("in-bid").value,
+        ask: $("in-ask").value,
+      };
+      const data = await apiCall("/api/trade", "POST", payload, $("btn-submit-trade"));
+      if (data && data.last_outcome) {
+        const o = data.last_outcome;
+        if (o.execution_status === "filled") {
+          showBanner(`Order filled (${o.latency_ms} ms).`, "ok");
+        } else {
+          const codes = (o.reason_codes || []).concat(o.execution_reason ? [o.execution_reason] : []);
+          showBanner(`Order rejected: ${codes.join(", ")}`, "error");
+        }
+      }
+    });
+
+    apiCall("/api/state");
+  </script>
+</body>
+</html>

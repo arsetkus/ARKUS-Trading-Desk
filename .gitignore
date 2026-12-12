@@ -1,0 +1,15 @@
+# Bridge releases, mission artifacts, and worker state stay local.
+/arkus-worker-fix/
+/bridge-v0.6/
+/mission-004/
+/mission-runs/
+/.bridge-state/
+
+# Developer state and credentials.
+__pycache__/
+*.py[cod]
+/.venv/
+.env
+.env.*
+*.pem
+*.key
